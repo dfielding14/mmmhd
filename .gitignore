@@ -1,0 +1,14 @@
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.DS_Store
+*.egg-info/
+# The repository tracks selected study scripts here. Ignore new run products.
+output/
+/tmp/
+/ROTATING_ICS.pdf
+build/
+dist/
+*.so
+*.pyd

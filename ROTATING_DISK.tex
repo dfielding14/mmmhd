@@ -1,0 +1,173 @@
+\documentclass[12pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath}
+\newcommand{\rc}{R_{\rm circ}}
+\newcommand{\vc}{v_c}
+\newcommand{\tc}{t_{\rm circ}}
+\newcommand{\Tc}{T_{\rm cut}}
+\newcommand{\md}{\dot M_0}
+\newcommand{\dd}{\mathrm{d}}
+\begin{document}
+\begin{center}
+{\large Starting a rotating cooling flow with a cold disk}
+\end{center}
+
+\section{Mass and radial distribution of the disk}
+
+Consider the hot flow with $R_{\rm sonic}=0.1\rc$. Keep the same
+first-order rotating halo, spherical reservoir at $100\rc$, cooling law
+and removal of cold dense gas as in the rotating initial-condition guide.
+Change only the initial state near the equatorial plane. The aim is to
+test whether the outgoing rarefaction weakens if a disk is already present.
+
+Set $\rc=\vc=1$, $r^2=R^2+z^2$, $t_0=\rc/\vc$ and $\tc=2\pi t_0$.
+In the flat part of the rotation curve, $\partial_r\Phi=1/r$.
+The force is harmonic inside $r=0.01$. Use $T=P/\rho$ and
+$\Tc=10^{-1.5}/2$. The sink removes gas with $T<2\Tc$,
+$\rho>10\md/(4\pi)$ and $r<2$ on the time $t_\star=\tc$. Here $\md$
+is the positive inward mass flux of the spherical reference solution.
+
+The incoming mass is uniform in $\mu_0=|\cos\theta_0|$, and axial
+specific angular momentum is $j_z=1-\mu_0^2$. A parcel that retains
+$j_z$ and settles on a circular orbit in a flat rotation curve lands at
+$R_0=j_z/\vc$. Neglect radial redistribution for this estimate. Then
+$$
+ \dot M_{\rm dep}(<R)=\md(1-\sqrt{1-R}),\qquad
+ \frac{\dd\dot M_{\rm dep}}{\dd R}=\frac{\md}{2\sqrt{1-R}},
+ \quad 0<R<1 .
+$$
+Half the mass lands outside $R=0.75$. Balancing deposition against
+local removal suggests $2\pi R\Sigma=t_\star\,\dd\dot M_{\rm dep}/\dd R$.
+The implied disk mass is $M_d=\md t_\star$.
+
+\subsection*{Regularizing the center and outer edge}
+
+The idealized surface density diverges at both ends. Spread each
+deposition ring with a normalized two-dimensional Gaussian of width
+$b=\sqrt{\Tc}/2=0.06287$. This is half the free isothermal scale
+height at $R=1$. Azimuthal integration gives
+$$
+ \Sigma_b(R)=\frac{M_d}{2\pi b^2}\int_0^1
+ \exp\!\left[-\frac{(R-R_0)^2}{2b^2}\right]
+ I_{0e}\!\left(\frac{RR_0}{b^2}\right)\dd\mu_0 ,
+$$
+where $I_{0e}(x)=e^{-x}I_0(x)$ for $x\ge0$. Multiply by $y^2(3-2y)$
+with $y=(1+4b-R)/b$ clipped to $[0,1]$, then renormalize to $M_d$.
+The width is a choice for this experiment. The dynamics can subsequently
+redistribute the gas.
+
+\newpage
+\section{Matching pressure and fixing the rotation}
+
+Set $T_d=\Tc$ and $v_R=v_z=0$ in the disk. Vertical force balance gives
+$$
+ \partial_z P_d=-\rho_d\,\partial_z\Phi,\qquad
+ B(R)=\Phi(R,z)+\Tc\ln P_d(R,z) .
+$$
+Here $P_d$ is in code units. The second expression is independent of
+height. Write $h(R)$ for the upper disk surface, and $P_h$ for the
+thermal pressure of the initial rotating halo. Matching $P_d=P_h$ at
+$z=h$ fixes $B(R)$ for any trial height. The height follows by requiring
+the desired column on both sides of the plane,
+$$
+ \Sigma(R)=\frac{2P_h(R,h)}{\Tc}
+ \int_0^h\exp\!\left[\frac{\Phi(R,h)-\Phi(R,z)}{\Tc}\right]\dd z .
+$$
+Solve this scalar equation by bisection at each radius. In particular,
+the finite exterior pressure can confine the disk to a thickness much
+smaller than the free scale height. At $R=1$ the half-thickness in
+this model is about $0.078$.
+
+Radial force balance now determines the rotation at every height,
+$$
+ v_{\phi,d}^2=R\partial_R\Phi+\frac{R}{\rho_d}\partial_R P_d
+            =R B'(R),\qquad
+ P_d=\exp[(B-\Phi)/\Tc].
+$$
+We tabulate $B$ on 2049 radii and use a cubic spline with $B'(0)=0$.
+Where the disk pressure exceeds the halo pressure inside $R<1+4b$,
+replace the initial halo gas by the cold solution. Everywhere else the
+original halo state is unchanged. The continuum disk has mean specific
+angular momentum $0.6671$ in units of $\rc\vc$.
+
+\subsection*{The initial mass flux through the surface}
+
+The halo is moving and the cold gas starts at rest in the meridional
+plane. The incident mass flux through the two fixed initial surfaces,
+evaluated from the halo side, is
+$$
+ \dot M_{\rm inc}=4\pi\int R\rho_h(R,h)
+               [h'(R)v_{R,h}(R,h)-v_{z,h}(R,h)]\,\dd R .
+$$
+For this halo $\dot M_{\rm inc}=0.0645\md$, while the disk initially
+loses mass at approximately $\md$. The incident normal ram pressure
+is at most $1.81\%$ of the thermal pressure. A good thermal pressure
+match can therefore coexist with a large difference in mass flux.
+
+This integral describes the prescribed velocity field at the original
+surface. The Riemann solution, cooling of the surrounding gas and
+motion of the interface determine the subsequent transfer. The old
+halo taper still reduces the incoming flux at small spherical radius.
+
+\newpage
+\section{A matched test over $2.5$ orbits}
+
+The hot runs use the same 1981 initial sites, the same mass refinement
+and the same outer boundary. The inner target mass is $\md t_0/32$.
+We placed extra sites near the midplane in both runs. At radius $R$,
+the estimate $m\simeq 2\pi R[\Sigma/(2h)](\Delta R)^2$ sets the spacing
+of approximately square cells. We also put a site just outside each
+disk face. Subsequent mesh motion, splitting and merging are unrestricted.
+
+In the disk run, 200 cold cells initially give $1.010M_d$ and mean
+$j_z=0.659\rc\vc$. The control starts without cold gas. All initial
+conserved cell integrals outside the seeded region agree exactly.
+Independent integration of the smooth disk columns and differentiation
+of the pressure check the continuum construction. The finite mesh
+has only about three cold cells from midplane to surface on a typical
+initial vertical cut through $0.2<R<1$.
+
+\subsection*{The first orbit}
+
+In units of $M_d=\md t_\star$, the first checkpoint near one orbit gives
+
+\begin{center}
+\begin{tabular}{lrr}
+& Halo only & Halo with disk\\
+\hline
+Initial cold gas & 0 & 1.010\\
+Cold gas at one orbit & 0.976 & 1.347\\
+Removed by the sink & 0.577 & 1.245\\
+Cold mass change plus removal & 1.553 & 1.582\\
+Net mass entering $r<2$ & 1.314 & 1.353\\
+\end{tabular}
+\end{center}
+
+We compute the last row from the change in gas mass inside the sphere,
+clipping the actual cells at $r=2$, plus the sink loss. Cold gas is
+counted by cell centroid inside that sphere with $T<2\Tc$. Its net
+gain plus removal includes phase changes, advection and remapping.
+It cannot measure a unique radiative cooling rate.
+
+\subsection*{The outgoing signal}
+
+Use $A_+=[\delta v_r+\delta P/(\rho_i c_i)]/2$, with the initial state
+$i$ evaluated at the current cell centroid. At $r=8$ the minimum
+angular mean in units of $\vc$ changed from $-0.0417$ to $-0.0558$.
+Both the velocity and the pressure perturbation were more negative.
+For a local acoustic estimate, average the square over solid angle and
+integrate from $\max(0,r-4)t_0$ to $(r+5)t_0$,
+$$
+ E_+(r)=4\pi r^2\int
+ \left\langle\rho_i \max(c_i+v_{r,i},0) A_+^2\right\rangle\,\dd t .
+$$
+At $r=8$, $E_+/(\md t_0\vc^2)$ increased from $0.0453$ to $0.0709$.
+Doubling the number of angles from 256 to 512 changed either estimate
+by less than $0.1\%$. This checks the sampling of the saved fields.
+It does not establish convergence with hydrodynamic resolution.
+
+At this resolution, adding a cold disk to the same inflow makes the
+startup rarefaction stronger. The test isolates the initial disk on a
+common mesh. A steady disk supplied by a dynamically matched cooling
+layer remains a separate problem.
+\end{document}

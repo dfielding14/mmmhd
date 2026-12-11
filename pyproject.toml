@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=68", "pybind11>=2.13"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mmmhd"
+version = "0.1.0"
+description = "Moving Mesh Magnetohydrodynamics (MMMHD) with adaptive Voronoi cells and constrained transport in JAX"
+requires-python = ">=3.11"
+dependencies = ["jax>=0.4.30", "numpy>=1.26", "scipy>=1.12", "shapely>=2.0"]
+
+[project.urls]
+Repository = "https://github.com/dfielding14/mmmhd"
+
+[project.optional-dependencies]
+plot = ["matplotlib>=3.8", "dbfplot>=0.18"]
+test = ["pytest>=8"]
+
+[tool.setuptools]
+packages = ["movingmesh"]
