@@ -5,8 +5,8 @@ from movingmesh import box, hydro, mhd, superbubble
 from movingmesh.adapt import measure, remap
 from movingmesh.ct import Field
 from movingmesh.mesh import build
-from prepare_ism import prepare
-from validate_mhd import audit, initial
+from movingmesh.problems.prepare_ism import prepare
+from movingmesh.benchmarks.validate_mhd import audit, initial
 
 GAMMA = 5/3
 

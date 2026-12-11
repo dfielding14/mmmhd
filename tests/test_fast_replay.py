@@ -3,11 +3,11 @@
 import numpy as np
 import pytest
 
-import rotating_flow as driver
+from movingmesh.problems import rotating_flow as driver
 from movingmesh.cgm import TCIRC
 
 pytest.importorskip("dbfplot")
-from flow_phase_budget import replay  # noqa: E402
+from movingmesh.analysis.flow_phase_budget import replay  # noqa: E402
 
 
 @pytest.mark.parametrize("solver,subcycles", [
@@ -66,7 +66,7 @@ def test_replay_rejects_completed_fine_steps(tmp_path, monkeypatch):
 def test_movie_replay_uses_saved_clocks(tmp_path):
     for name in ("_voronoi", "_remap", "_gcl", "_rz_flux"):
         pytest.importorskip(f"movingmesh.{name}")
-    from animate_rotating_flow import replay as movie_replay
+    from movingmesh.visualization.animate_rotating_flow import replay as movie_replay
 
     driver.run(.1, 8, 96, .55*TCIRC, tmp_path, ic="rotating", thermal_weight=1/16,
                solver="fast", subcycles=5)

@@ -1,11 +1,11 @@
 import numpy as np
 import pytest
 
-import validate_3d as spatial
+from movingmesh.benchmarks import validate_3d as spatial
 from movingmesh import mhd
 from movingmesh.mesh import build
-from standard_mhd import AXIS, initial, loop_radius, rj_solution, run, tube_states
-from validate_3d import EPS, GAMMA, OBLIQUE, audit, oblique_mode
+from movingmesh.benchmarks.standard_mhd import AXIS, initial, loop_radius, rj_solution, run, tube_states
+from movingmesh.benchmarks.validate_3d import EPS, GAMMA, OBLIQUE, audit, oblique_mode
 
 
 @pytest.mark.parametrize("case", OBLIQUE)

@@ -3,7 +3,7 @@ import pytest
 
 from movingmesh.ct import Field
 from movingmesh.mesh import build
-from validate_mhd import audit
+from movingmesh.benchmarks.validate_mhd import audit
 
 
 def mesh_at(n, jitter):

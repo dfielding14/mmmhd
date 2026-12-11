@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-import rotating_flow
+from movingmesh.problems import rotating_flow
 from movingmesh import cylindrical as cyl
 from movingmesh.cgm import GAMMA, TVIR
 

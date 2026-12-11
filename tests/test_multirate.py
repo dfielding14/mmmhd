@@ -5,7 +5,7 @@ from collections import defaultdict
 import numpy as np
 import pytest
 
-import rotating_flow as driver
+from movingmesh.problems import rotating_flow as driver
 from movingmesh import cylindrical as cyl
 from movingmesh.cgm import GAMMA, TCIRC, TCUT, Flow, potential, totals
 

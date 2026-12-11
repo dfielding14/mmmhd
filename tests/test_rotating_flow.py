@@ -6,7 +6,7 @@ import pytest
 from movingmesh import cylindrical as cyl
 from movingmesh.cgm import CORE, GAMMA, OUTER, TCIRC, TCUT, TSTAR, TVIR, Flow, cool, potential, star_formation, totals
 from movingmesh.cylmesh import SPHERE
-from rotating_flow import advance, cell_scores, inflow, initial, refine, refinement_score, run, target_mass
+from movingmesh.problems.rotating_flow import advance, cell_scores, inflow, initial, refine, refinement_score, run, target_mass
 
 
 @pytest.fixture(scope="module", params=[.1, 10.])

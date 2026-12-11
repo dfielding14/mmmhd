@@ -7,7 +7,7 @@ from movingmesh import cylindrical as cyl
 
 for name in ("_voronoi", "_remap", "_gcl", "_rz_flux"):
     pytest.importorskip(f"movingmesh.{name}")
-from validate_fast_rz import END, run, sod_average  # noqa: E402
+from movingmesh.benchmarks.validate_fast_rz import END, run, sod_average  # noqa: E402
 
 
 def test_sod_integral_on_irregular_rings():

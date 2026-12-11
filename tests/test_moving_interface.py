@@ -10,7 +10,7 @@ from movingmesh.cylmesh import SPHERE
 for name in ("_voronoi", "_gcl", "_rz_flux"):
     pytest.importorskip(f"movingmesh.{name}")
 from movingmesh import multirate as mr  # noqa: E402
-from validate_fast_rz import sites, zero  # noqa: E402
+from movingmesh.benchmarks.validate_fast_rz import sites, zero  # noqa: E402
 
 
 @pytest.mark.parametrize("reservoir", [False, True])

@@ -8,9 +8,9 @@ from movingmesh.cgm import Flow, GAMMA, TCUT, TVIR, cool
 from movingmesh.cylmesh import Mesh
 
 pytest.importorskip("dbfplot")
-from flow_interface import cut_statistics, face_statistics, radial_cuts, vertical_cuts
-from flow_phase_budget import split_loss
-from flow_waves import acceleration, characteristics, window
+from movingmesh.analysis.flow_interface import cut_statistics, face_statistics, radial_cuts, vertical_cuts
+from movingmesh.analysis.flow_phase_budget import split_loss
+from movingmesh.analysis.flow_waves import acceleration, characteristics, window
 
 
 def test_vertical_cells_and_face_weights():

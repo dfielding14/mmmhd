@@ -8,7 +8,7 @@ import pytest
 from movingmesh import cylindrical as cyl
 from movingmesh.cgm import Flow, GAMMA, potential
 from movingmesh.cylmesh import SPHERE
-from rotating_flow import initial
+from movingmesh.problems.rotating_flow import initial
 
 pytest.importorskip("movingmesh._rz_flux")
 from movingmesh import rz_flux  # noqa: E402
@@ -149,7 +149,7 @@ def test_flux_rejects_bad_connectivity(flow_state):
 
 def test_vanishing_diagonal_does_not_jump_other_fluxes():
     from movingmesh.multirate import PLM_TAPER
-    from validate_fast_rz import sites, zero
+    from movingmesh.benchmarks.validate_fast_rz import sites, zero
 
     x = sites("blast", 16)
     site = np.argmin(np.linalg.norm(x-[1.42, .16], axis=1))

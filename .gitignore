@@ -4,10 +4,11 @@ __pycache__/
 .ruff_cache/
 .DS_Store
 *.egg-info/
-# The repository tracks selected study scripts here. Ignore new run products.
-output/
+# Simulation outputs and local scratch files
+/output/
 /tmp/
 /ROTATING_ICS.pdf
+/docs/ROTATING_ICS.pdf
 build/
 dist/
 *.so

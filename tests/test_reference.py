@@ -1,6 +1,6 @@
 import numpy as np
 
-from radial_convergence import GAMMA, reference
+from movingmesh.benchmarks.radial_convergence import GAMMA, reference
 
 
 def test_fixed_grid_spherical_hydrostatic_balance():

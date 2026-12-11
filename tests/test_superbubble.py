@@ -5,7 +5,7 @@ from movingmesh.adapt import adapt, measure
 from movingmesh.superbubble import (CAVITY, COLD, CONTRAST, COOLING, DISK, F_CRIT, GAMMA, POWER, SCHEMES,
                                    T_STAR, WIND_T, ambient_response, initial, insert_generators, run, score,
                                    source, source_budget, weights)
-from prepare_ism import prepare
+from movingmesh.problems.prepare_ism import prepare
 
 
 def test_normalization_changes_adaptation_only(tmp_path):

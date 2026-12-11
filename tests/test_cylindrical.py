@@ -351,7 +351,7 @@ def test_azimuthal_force_and_torque_in_a_lopsided_annulus():
 
 def test_force_free_field_on_a_cold_keplerian_disk():
     """A current-free Bphi should not drive appreciable flow across the open ends."""
-    from validate_cylindrical import initial
+    from movingmesh.benchmarks.validate_cylindrical import initial
 
     grid, q, _, phi = initial("cold_disk", 12)
     U = cyl.conserved(grid, q, GAMMA)

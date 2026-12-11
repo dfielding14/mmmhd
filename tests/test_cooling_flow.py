@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-import cooling_flow as flow
+from movingmesh.problems import cooling_flow as flow
 from movingmesh import cylindrical as cyl
 
 

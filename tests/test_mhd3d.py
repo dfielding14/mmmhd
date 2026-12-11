@@ -4,7 +4,7 @@ import pytest
 
 from movingmesh import mhd
 from movingmesh.hlld import hlld
-from validate_3d import GAMMA, audit, gauge, initial
+from movingmesh.benchmarks.validate_3d import GAMMA, audit, gauge, initial
 
 
 def test_3d_hlld_frame_flux_and_emf():

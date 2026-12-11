@@ -16,5 +16,9 @@ Repository = "https://github.com/dfielding14/mmmhd"
 plot = ["matplotlib>=3.8", "dbfplot>=0.18"]
 test = ["pytest>=8"]
 
-[tool.setuptools]
-packages = ["movingmesh"]
+[tool.setuptools.packages.find]
+include = ["movingmesh", "movingmesh.*"]
+namespaces = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

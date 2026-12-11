@@ -5,8 +5,8 @@ from movingmesh import box, mhd
 from movingmesh import superbubble as wind
 from movingmesh.mesh import build
 from movingmesh.sources import MODES3D, TRANSVERSE3D
-from prepare_ism import prepare
-from validate_3d import audit
+from movingmesh.problems.prepare_ism import prepare
+from movingmesh.benchmarks.validate_3d import audit
 
 
 def test_3d_isotropic_solenoidal_forcing():
