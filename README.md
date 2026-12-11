@@ -10,6 +10,8 @@ MMMHD uses JAX and includes optional C++ kernels for axisymmetric flows. The Pyt
 
 [Full-resolution MP4 (14 seconds)](docs/ti-blast.mp4?raw=true) · [Reproduce the movie](#reproducing-the-movie)
 
+[**Explore five 2D demonstrations**](demonstrations/) · [Watch the 33-second reel](demonstrations/MMMHD_2D.mp4?raw=true)
+
 ## Quick start
 
 Use Python 3.11 or newer. From the project root, install the code and run a short 2D example.
