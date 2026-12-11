@@ -4,6 +4,12 @@
 
 MMMHD uses JAX and includes optional C++ kernels for axisymmetric flows. The Python import is `movingmesh`. The solvers cover spherical 1D hydro, cylindrical 2D hydro and ideal MHD, and periodic Cartesian 2D and 3D hydro and ideal MHD with constrained transport.
 
+![Thermal instability forms cold, dense filaments. A central heat pulse then drives a blast through the same gas. Density is on the left and temperature on the right.](docs/ti-blast.gif)
+
+**Thermal instability and a blast wave.** Small density variations grow into a network of cold filaments. At $t=0.24$, a single heat pulse at the center launches a shock that travels faster through the warm, diffuse gas. Both panels use fixed logarithmic color scales. Playback slows by a factor of 3.75 after the pulse.
+
+[Full-resolution MP4 (14 seconds)](docs/ti-blast.mp4?raw=true) · [Reproduce the movie](#reproducing-the-movie)
+
 ## Quick start
 
 Use Python 3.11 or newer. From the project root, install the code and run a short 2D example.
@@ -14,7 +20,7 @@ uv pip install -e '.[test]'
 .venv/bin/python -m movingmesh.box --n 16 --end 0.01 --output output/quickstart
 ```
 
-The repository includes source, tests, research notes and the scripts behind the numerical comparisons. Simulation snapshots, movies, plots and run logs stay local. Links to those generated files under `output/` require the corresponding experiment data.
+The repository includes source, tests, research notes, the example movie and the scripts behind the numerical comparisons. Links to generated files under `output/` require the corresponding local experiment data.
 
 ## Methods and examples
 
@@ -203,6 +209,18 @@ $$
 At $P=1$, an overdensity near $\rho=1$ has $T_{\rm eq}<T$ and cools, while an underdensity heats. The isobarically unstable middle branch lies between two stable branches. At unit pressure the stable temperatures are $0.25$ and $4$. The source step integrates relaxation exponentially. The bounds apply to the equilibrium curve only. Adiabatic changes can take the actual gas outside them.
 
 The acceleration is a sum of transverse Fourier modes with $1\leq |\mathbf k|\leq 2$. Their sine and cosine coefficients follow independent Ornstein–Uhlenbeck processes. With `--correlation 0.2` the coefficients update every $0.2/32$ time units and are held fixed between updates. The same seed gives both criteria the same driving coefficients in physical time, even with different CFL steps. The mass-weighted mean acceleration is removed at each kick. `--drive 2` sets the ensemble rms acceleration before this subtraction. It does not prescribe the Mach number or the injected power. Use `--drive 0` to isolate thermal instability or `--cooling-time inf` to switch off relaxation.
+
+### Reproducing the movie
+
+[The movie script](animate_ti_blast.py) follows $128^2$ moving Voronoi cells in a periodic unit square. It starts at rest with $P=1$ and small, spatially correlated density perturbations. The thermal relaxation law above acts throughout with $\tau=0.02$. Turbulent driving, magnetic fields, splitting and merging are off.
+
+At $t=0.24$ the script adds $\Delta E_{\rm th}=3$ in code units, distributed by cell overlap with a central disk of radius $0.04$. The pulse leaves the mesh, mass and momentum unchanged. The color bars mark where the display saturates. The clock shows simulation time in code units.
+
+Install the [plotting dependencies](#running-the-comparisons) and FFmpeg with `libx264`, then run the following command. It writes the snapshots, MP4 and looping GIF to `output/ti_blast/`.
+
+```sh
+MPLBACKEND=Agg .venv/bin/python animate_ti_blast.py
+```
 
 ## Continuously driven superbubble
 
