@@ -1,4 +1,4 @@
-"""Moving-mesh spherical hydro, cylindrical 2D and periodic 2D/3D hydro and MHD."""
+"""One-dimensional spherical wind bubbles."""
 
 import jax
 

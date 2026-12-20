@@ -7,8 +7,6 @@ __pycache__/
 # Simulation outputs and local scratch files
 /output/
 /tmp/
-/ROTATING_ICS.pdf
-/docs/ROTATING_ICS.pdf
 build/
 dist/
 *.so

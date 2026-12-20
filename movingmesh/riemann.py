@@ -17,7 +17,7 @@ def primitive(u, gamma):
     return jnp.concatenate((rho, velocity, pressure), axis=-1)
 
 
-def hllc(left, right, normal, speed, gamma, *, pressure_work=False, force_hlle=None):
+def hllc(left, right, normal, speed, gamma):
     """Return the lab-frame ALE flux per unit area along a unit face normal."""
     boost = jnp.asarray(speed)[..., None] * normal
 
@@ -53,18 +53,8 @@ def hllc(left, right, normal, speed, gamma, *, pressure_work=False, force_hlle=N
                        star_flux(ur, fr, vr, sr, pr))
     hlle = (sr * fl - sl * fr + sl * sr * (ur - ul)) / (sr - sl)
     valid = (sl < contact) & (contact < sr) & (pstar > 0)
-    if force_hlle is not None:
-        valid &= ~jnp.asarray(force_hlle)[..., None]
     flux = jnp.where(sl >= 0, fl, jnp.where(sr <= 0, fr, jnp.where(valid, middle, hlle)))
 
     mass, momentum, energy = flux[..., :1], flux[..., 1:-1], flux[..., -1:]
     work = jnp.sum(boost * (momentum + 0.5 * mass * boost), axis=-1, keepdims=True)
-    result = jnp.concatenate((mass, momentum + mass * boost, energy + work), axis=-1)
-    if not pressure_work:
-        return result
-    # Sample P v_n in the lab frame. Use the HLL mean state in fallback fans.
-    mean = primitive((sr * ur - sl * ul + fl - fr) / (sr - sl), gamma)
-    vm = jnp.sum(mean[..., 1:-1] * normal, axis=-1, keepdims=True)
-    p = jnp.where(sl >= 0, pl, jnp.where(sr <= 0, pr, jnp.where(valid, pstar, mean[..., -1:])))
-    vn = jnp.where(sl >= 0, vl, jnp.where(sr <= 0, vr, jnp.where(valid, contact, vm)))
-    return result, p[..., 0] * (vn[..., 0] + speed)
+    return jnp.concatenate((mass, momentum + mass * boost, energy + work), axis=-1)

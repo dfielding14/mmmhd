@@ -56,26 +56,3 @@ def test_symmetric_strong_rarefaction_uses_hlle():
     left, right = jnp.array([1., -4., 0.4]), jnp.array([1., 4., 0.4])
     flux = hllc(left, right, jnp.ones(1), 0., GAMMA)
     np.testing.assert_allclose(flux, [0., 0.4 - 4 * np.sqrt(GAMMA * 0.4), 0.], atol=2e-6)
-
-
-def test_pressure_work_samples_lab_velocity_in_each_hllc_branch():
-    # Sod states have zero lab velocity, so the outer branches do no pressure work.
-    left, right = jnp.array([1., 0., 1.]), jnp.array([.125, 0., .1])
-    wave = np.sqrt(GAMMA)
-    contact = .9 / (1.125 * wave)
-    pstar = 1 - wave * contact
-    for speed, expected in [(-2., 0.), (0., pstar * contact),
-                            (.9, pstar * contact), (2., 0.)]:
-        flux, work = hllc(left, right, jnp.ones(1), speed, GAMMA, pressure_work=True)
-        np.testing.assert_allclose(work, expected, atol=1e-13)
-        np.testing.assert_array_equal(flux, hllc(left, right, jnp.ones(1), speed, GAMMA))
-
-
-def test_pressure_work_in_boosted_hlle_rarefaction():
-    boost, pressure = 2., .4
-    left, right = jnp.array([1., boost - 4., pressure]), jnp.array([1., boost + 4., pressure])
-    wave = 4. + np.sqrt(GAMMA * pressure)
-    energy = pressure / (GAMMA - 1) + 8.
-    mean_pressure = (GAMMA - 1) * (energy - 4 * (energy + pressure) / wave)
-    _, work = hllc(left, right, jnp.ones(1), boost, GAMMA, pressure_work=True)
-    np.testing.assert_allclose(work, mean_pressure * boost, atol=1e-13)
