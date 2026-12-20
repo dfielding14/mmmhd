@@ -1,6 +1,6 @@
 # Spherical wind bubbles
 
-The `wind-1d` branch evolves a continuously driven wind in concentric spherical shells. The same adaptive two-level scheduler handles a static medium and a gravitational cooling flow. It uses double-precision JAX, PLM, moving-face HLLC fluxes with an HLLE fallback for nonphysical star states, RK2 hydro, exact piecewise cooling and SDIRK2 conduction. The full multidimensional code lives on `main`.
+The `wind-1d-turbulence` branch adds an optional [turbulence model](#unresolved-turbulence) to `wind-1d`. It evolves a continuously driven wind in concentric spherical shells. The same adaptive two-level scheduler handles a static medium and a gravitational cooling flow. It uses double-precision JAX, PLM, moving-face HLLC fluxes with an HLLE fallback for nonphysical star states, RK2 hydro, exact piecewise cooling and SDIRK2 conduction. The full multidimensional code lives on `main`.
 
 ## Formation of a radiative shell
 
@@ -55,6 +55,51 @@ Run `.venv/bin/python examples/validate.py` to reproduce two 128-cell calculatio
 | Inflow | $0.2<t\le0.3$ | 0.18368 | 0.26665 |
 
 The wind power is one. The example checks the measured powers against these numerical reference values to within 2% and verifies the thermal limit, conservation and integrated history. The tolerance allows for platform differences. It does not estimate the physical error.
+
+## Unresolved turbulence
+
+This branch evolves one extra specific energy $k=\langle|\mathbf v'|^2\rangle_{\rm mass}/2$ in each radial shell. The two profile figures above use the original solver settings with turbulence off. To try the model on a radiative shell after [installation](#run-a-pair), run
+
+```sh
+.venv/bin/python -m movingmesh.wind --n 128 --conductivity 1e-5 --cfl .175 \
+    --field-cells 1 --cooling-cells 4 --end .7 --frames 700 \
+    --shock-fraction .01 --shell-seed .01 --out output/turbulent.npz
+```
+
+**Energy and mixing.** Isotropic turbulence and the gas both have $\gamma=5/3$. The Riemann solver sees $P_{\rm th}+P_{\rm turb}$, while only $P_{\rm th}$ sets the temperature. The closure uses
+
+$$
+P_{\rm turb}=\frac23\rho k,\qquad
+\ell=0.003r,\qquad
+\epsilon=\frac{k^{3/2}}{\ell},\qquad
+D=0.1\sqrt{k}\min\left(\ell,\frac{k}{|\partial_r k|}\right).
+$$
+
+The prescribed length (`--eddy-fraction` times radius) is comparable to the cold shell thickness in the two examples. Decay returns heat to the gas with the exact update $k\to k/(1+\Delta t\sqrt{k}/(2\ell))^2$. We diffuse $k$ and the wind mass fraction with $D$ and add an enthalpy flux $-\rho c_p D\,\partial_r T$ to microscopic conduction. Limiting the eddy size where $k$ falls steeply reduces transport into unshocked gas. The mesh still targets the microscopic Field length.
+
+**Production.** Gas starts with $k=0$. A positive `--shock-fraction` alone sends a fixed share of irreversible heating at the forward shock into $k$. We estimate the heating from the excess internal energy over an advected adiabatic prediction, in compressed ambient gas near the pressure jump. A second adiabatic tracer accounts for compression and expansion of $k$ itself.
+
+Adding `--shell-seed` sets an initial dimensionless shell slope $s$. This option uses the sign of the shell acceleration relative to free fall. For an expanding cold shell with column $\Sigma$ and distance $H$ from its inner edge to the shock, we estimate
+
+$$
+g_*=\frac{P_{\rm in}-P_{\rm up}-\rho_{\rm up}(v_{\rm shell}-v_{\rm up})^2}{\Sigma}.
+$$
+
+* For $g_*<0$, a thin-shell instability proxy grows the slope as $\dot s=[P_{\rm in}|g_*|/(\Sigma H^2)]^{1/4}s(1-s^2)$. The prescribed shock fraction is multiplied by the step average of the endpoint values of $s^2$, including before growth begins.
+* For $g_*>0$, a Rayleigh–Taylor proxy increases $\sqrt{2k}$ at rate $A g_*$ in one eddy width around the inner cold edge. $A$ is the positive part of the density difference across that edge divided by the density sum. This transfer draws on local thermal energy.
+
+Both sources repartition the conserved energy. These growth laws and coefficients are experimental. A spherical calculation cannot determine the actual corrugation spectrum, and the cooling law still sees a single temperature per cell.
+
+Run `.venv/bin/python examples/validate.py --turbulence` for the two 128-cell checks with the parameters above. The late mean contact and shock powers are 0.17469 and 0.29977 for uniform gas, and 0.19736 and 0.25761 for inflow. The [reference runs](#check-the-installation) use identical inputs with turbulence off.
+
+For the inflow at $t=0.3$, doubling the grid and both refinement targets gave the following cumulative energies in code units.
+
+| Cells | Radiated, off | Radiated, on | Energy transferred by buoyancy |
+| ---: | ---: | ---: | ---: |
+| 128 | 0.13738 | 0.14252 | $1.08\times10^{-4}$ |
+| 256 | 0.13810 | 0.14260 | $2.01\times10^{-5}$ |
+
+The change in total radiation is similar at both resolutions. The buoyancy source remains sensitive to resolution, so these tests establish a numerical reference only.
 
 ## Wind source
 
@@ -132,7 +177,7 @@ $$
 C(h)\ \to\ D(h)\ \to\ H(\Delta t)\ \to\ D(h)\ \to\ C(h),
 $$
 
-where $C$ radiates, $D$ conducts and $H$ advances hydro, mesh motion, gravity and injection. Each thermal operation changes internal energy at fixed shell mass, volume and velocity.
+where $C$ radiates, $D$ conducts and $H$ advances hydro, mesh motion, gravity and injection. Each thermal operation changes internal energy at fixed shell mass, volume and velocity. With turbulence enabled, decay sits between cooling and diffusion in each half step. The diffusion solve includes turbulent heat, wind and $k$ transport.
 
 **Cooling.** Within an interval $\Lambda=A T^\alpha$, write $b=(\gamma-1)\rho A$. The exact solution of $dT/dt=-bT^\alpha$ satisfies
 
@@ -150,7 +195,7 @@ $$
 C_i \frac{dT_i}{dt}=\sum_{j=i\pm1}G_{ij}(T_j-T_i).
 $$
 
-The face conductance $G_{ij}$ is the spherical area divided by the sum of the two half-shell resistances per unit area. A zero conductivity on either side insulates the face. Both ends of the domain are insulated. Each [SDIRK2](https://tmap8.inl.gov/docs/PRs/292/site/source/timeintegrators/LStableDirk2.html) stage solves a tridiagonal system for all shell temperatures, with diagonal weight $1-1/\sqrt{2}$. For callable conductivity, an implicit predictor supplies the midpoint temperature for evaluating $\kappa$ in both stages.
+The face conductance $G_{ij}$ is the spherical area divided by the sum of the two half-shell resistances per unit area. A zero microscopic conductivity on either side blocks microscopic heat transport through the face. Both ends of the domain are insulated. Each [SDIRK2](https://tmap8.inl.gov/docs/PRs/292/site/source/timeintegrators/LStableDirk2.html) stage solves a tridiagonal system for all shell temperatures, with diagonal weight $1-1/\sqrt{2}$. For callable conductivity, an implicit predictor supplies the midpoint temperature for evaluating $\kappa$ in both stages.
 
 ## Adaptive timesteps
 
@@ -160,7 +205,7 @@ $$
 h_i=C_{\rm CFL}\frac{\Delta r_i}{c_i+\max(|v_i-w_{i-1/2}|,|v_i-w_{i+1/2}|)}.
 $$
 
-Each shell also retains a thermal limit from its last accepted step. If the largest fractional temperature change in any cooling or conduction half step was $f_i$, the next proposal is bounded by $0.045\,\Delta t_i/f_i$. We reject changes above 5%. The source speed $\sqrt{2L/\dot M}$ bounds the innermost step. Steps end at requested snapshot times.
+Each shell also retains a thermal limit from its last accepted step. If the largest fractional temperature change in any cooling or conduction half step was $f_i$, the next proposal is bounded by $0.045\,\Delta t_i/f_i$. We reject changes above 5%. With turbulence enabled this limit also covers the change in $k$ from diffusion relative to total specific internal energy, and the fractional thermal energy exchanged by decay or buoyancy. The source speed $\sqrt{2L/\dot M}$ bounds the innermost step. Steps end at requested snapshot times.
 
 The fine region follows cells whose combined limits are within a factor of two of the shortest. Once a compressed cold layer forms, it also covers the swept shell and wind contact. The compiled interior spans half the grid with redistribution and one third otherwise. Five overlap cells on each side separate the flux cuts from the collapsed predictor cell. The source and physical boundaries remain on the exterior grid.
 
@@ -169,7 +214,7 @@ The fine region follows cells whose combined limits are within a factor of two o
 
 The exterior predictor temporarily replaces the patch interior with one cell. It preserves the gas energy when evaluating the potential at the new centroid. Fine guard states interpolate between the old and predicted exterior states. Both levels follow the same face paths and use the physical truncation radius $r_t$. Only the physical outer face sees the inflow reservoir.
 
-At synchronization, integrated fine fluxes replace the predictor fluxes at both cuts, including conductive heat, potential energy and wind mass. The fine solution replaces all overlapping cells. A failed synchronization discards the entire tentative update and its history rows.
+At synchronization, integrated fine fluxes replace the predictor fluxes at both cuts, including conductive heat, potential energy, wind mass and turbulent energy. The fine solution replaces all overlapping cells. A failed synchronization discards the entire tentative update and its history rows.
 
 ## Output and conservation
 
@@ -179,15 +224,26 @@ The Python return value and the CLI's compressed NumPy archive have the same key
 | --- | --- |
 | `t`, `edges`, `analytic`, `contact` | Times, shell faces, reference radius and measured wind radius |
 | `field_cells`, `cooling_cells` | Requested cells per cold-edge Field length and local cooling length through the postshock layer. Zero Field target disables redistribution |
-| `q` | Density, radial velocity, pressure and wind mass fraction |
-| `U` | Shell mass, radial momentum, gas plus potential energy and wind mass |
+| `q` | Density, radial velocity, thermal pressure and wind mass fraction |
+| `U` | Shell mass, radial momentum, total energy (including potential and turbulent energy) and wind mass |
 | `injection`, `source` | Three wind rates and four integrated source rates including injected potential energy |
 | `cooling`, `conductivity` | Cooling knots and rates (empty if off), and a constant or the label `callable` for a user function |
 | `outward`, `force`, `radiated` | Cumulative net outward boundary fluxes, geometry plus gravity impulse, and total radiated energy |
 | `shell_radiated` | Cumulative energy radiated by each moving shell, summed over both source half steps |
-| `cfl`, `thermal_peak` | CFL number and the largest accepted fractional temperature changes from cooling and conduction |
+| `cfl`, `thermal_peak` | CFL number and peak fractional changes from cooling, diffusion and (when active) decay or buoyancy |
 | `seconds` | Wall time advancing and writing history, excluding compilation, setup and snapshot output |
 | `residual`, `steps`, `substeps`, `retries` | Four budget errors and cumulative counts of synchronizations, accepted fine steps and rejected trials |
+
+With turbulence on, `k` gives the specific turbulent energy per cell. The seeded model also saves `shell_slope` at every snapshot. Check the cumulative energy transfers with
+
+```python
+import numpy
+
+a = numpy.load("output/turbulent.npz")
+stored = (a["U"][:, :, 0] * a["k"]).sum(axis=1)
+gain = a["driven"] + a["buoyant"] + a["turbulent_work"] - a["dissipated"]
+numpy.testing.assert_allclose(stored + a["turbulent_outward"], gain, rtol=0, atol=1e-10)
+```
 
 The residual is $\sum_i[U_i(t)-U_i(0)]-t\,\mathrm{source}+\mathrm{outward}-(0,\mathrm{force},-\mathrm{radiated},0)$. Radiation includes the ambient cooling flow. It cannot by itself measure wind energy retention.
 
@@ -205,6 +261,8 @@ s = h[h["level"] == 0]
 luminosity = s["dE_rad"] / s["dt"]
 energy_radiated = s["dE_rad"].sum()
 ```
+
+Turbulent runs append five columns. `E_turb` is the energy at the end of the step. `dE_drive`, `dE_rt` and `dE_work` record shock production, buoyancy and signed adiabatic work. `dE_decay` records the heat returned to the gas.
 
 **Use level 0 for whole-domain sums.** It contains one row per accepted global step or synchronization. Level 1 resolves each accepted substep inside the moving patch, excluding guard cells. Those losses already contribute to level 0. Adding both levels double counts the patch. Rejected trials and discarded predictors leave no records.
 

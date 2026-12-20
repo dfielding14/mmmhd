@@ -101,31 +101,37 @@ def cooling_flow(rin, rout, vc, mdot, cooling):
     return profile, density_scale
 
 
-def conductance(t, velocity, edges, centers, conductivity):
-    """Spherical face conductances with the two half-cell resistances in series."""
+def face_links(k, edges, centers):
+    """Spherical conductance of the two half cells in series."""
     r = edges[1:-1]
-    k = conductivity(t, velocity, centers) if callable(conductivity) else conductivity
-    k = jnp.broadcast_to(jnp.asarray(k, dtype=t.dtype), t.shape)
+    k = jnp.broadcast_to(k, centers.shape)
     safe = jnp.where(k > 0., k, 1.)
     resistance = (r-centers[:-1])/safe[:-1] + (centers[1:]-r)/safe[1:]
-    link = jnp.where((k[:-1] > 0) & (k[1:] > 0), 4*jnp.pi*r**2/resistance, 0.)
+    link = jnp.where((k[:-1] > 0.) & (k[1:] > 0.), 4*jnp.pi*r**2/resistance, 0.)
     return jnp.where(jnp.all(jnp.isfinite(k) & (k >= 0)), link, jnp.nan)
 
 
-def conduct(t, velocity, mass, edges, centers, dt, conductivity):
-    """SDIRK2 heat transport with insulated boundaries and midpoint conductivity."""
+def implicit(values, capacity, link):
+    left, right = jnp.pad(link, (1, 0)), jnp.pad(link, (0, 1))
+    rhs = capacity[:, None]*values.reshape(len(capacity), -1)
+    return jax.lax.linalg.tridiagonal_solve(-left, capacity+left+right, -right, rhs).reshape(values.shape)
+
+
+def diffuse(values, capacity, link, dt):
+    """SDIRK2 with fixed face conductances and insulated ends."""
+    a = 1 - np.sqrt(.5)
+    stage = (a*dt)*link
+    first = implicit(values, capacity, stage)
+    return implicit(values + ((1-a)/a)*(first-values), capacity, stage)
+
+
+def conduct(t, velocity, mass, edges, centers, dt, conductivity, extra=0.):
     cv = mass/(GAMMA-1)
 
-    def links(temp, h):
-        return h*conductance(temp, velocity, edges, centers, conductivity)
-
-    def solve(temp, link):
-        left, right = jnp.pad(link, (1, 0)), jnp.pad(link, (0, 1))
-        return jax.lax.linalg.tridiagonal_solve(-left, cv+left+right, -right, (cv*temp)[:, None])[:, 0]
+    def links(temp):
+        k = conductivity(temp, velocity, centers) if callable(conductivity) else conductivity
+        return face_links(k, edges, centers)+extra
 
     # A midpoint predictor keeps the two-stage SDIRK solve second order for k(T).
-    mid = solve(t, links(t, .5*dt)) if callable(conductivity) else t
-    a = 1 - np.sqrt(.5)
-    link = links(mid, a*dt)
-    first = solve(t, link)
-    return solve(t + ((1-a)/a)*(first-t), link)
+    mid = implicit(t, cv, .5*dt*links(t)) if callable(conductivity) else t
+    return diffuse(t, cv, links(mid), dt)

@@ -10,11 +10,12 @@ import jax.numpy as jnp
 import numpy as np
 
 from .advance import State, timestepper
-from .history import BATCH, COLUMNS, history_file, tracer_contact
+from .history import BATCH, COLUMNS, TURBULENT_COLUMNS, history_file, tracer_contact
 from .mesh import mesh, redistribute
 from .physics import GAMMA, Cooling, cooling_flow, potential
 from .radial import centers, primitives, volumes
 from .riemann import conserved
+from .turbulence import Turbulence
 
 
 def contact_law(power, density_scale, omega):
@@ -27,7 +28,7 @@ def contact_law(power, density_scale, omega):
 def simulate(mdot=.01, pdot=.14, power=1., *, inflow=0., vc=1., rho0=1., p0=.0025,
              cooling=Cooling.power_law(3., 0., .0025), conductivity=0.,
              rin=.01, rsrc=.04, rout=3., n=256, end=1., frames=50, cfl=.35, history=None,
-             field_cells=0., cooling_cells=16.):
+             field_cells=0., cooling_cells=16., shock_fraction=0., eddy_fraction=.003, shell_seed=None):
     """Return snapshots and integrated source, boundary, force and cooling budgets."""
     if not (np.isfinite([mdot, pdot, power, inflow, vc, rho0, p0, rin, rsrc, rout, end, cfl]).all()
             and mdot > 0 and power > 0 and 0 <= pdot <= np.sqrt(2*mdot*power)):
@@ -42,6 +43,10 @@ def simulate(mdot=.01, pdot=.14, power=1., *, inflow=0., vc=1., rho0=1., p0=.002
         raise ValueError("Use nonnegative field_cells and positive cooling_cells")
     if field_cells and (cooling is None or conductivity == 0):
         raise ValueError("On-the-fly refinement needs cooling and conduction")
+    if not (0 <= shock_fraction < 1 and 0 < eddy_fraction <= 1):
+        raise ValueError("Require 0 <= shock_fraction < 1 and 0 < eddy_fraction <= 1")
+    if shell_seed is not None and not (shock_fraction and cooling is not None and 0 < shell_seed <= 1):
+        raise ValueError("A shell seed in (0,1] requires cooling and a positive shock fraction")
     if inflow:
         ambient, density_scale = cooling_flow(rin, rout, vc, inflow, cooling)
         reservoir = ambient(np.asarray(rout))
@@ -93,17 +98,26 @@ def simulate(mdot=.01, pdot=.14, power=1., *, inflow=0., vc=1., rho0=1., p0=.002
     src = src.at[:, 2].add(src[:, 0]*phi)
     vmax = np.sqrt(2*power/mdot)
     gravity = (vc, rout)
-    step = timestepper(motion, src, vmax, gravity, reservoir, cooling, conductivity, cfl, reference, width)
-    state = State(0., x0, U0, jnp.zeros(n), jnp.zeros(4), 0., 0, 0, 0,
-                  jnp.zeros(2), jnp.full(n, jnp.inf), 1.)
+    model = Turbulence(shock_fraction, eddy_fraction, reference, rsrc) if shock_fraction else None
+    if model:
+        U0 = jnp.column_stack((U0, jnp.zeros(n)))
+    step = timestepper(motion, src, vmax, gravity, reservoir, cooling, conductivity, cfl, reference, width, model)
+    state = State(0., x0, U0, jnp.zeros((n, 5 if model else 1)), jnp.zeros(U0.shape[1]), 0., 0, 0, 0,
+                  jnp.zeros(3 if model else 2), jnp.full(n, jnp.inf), 1., shell_seed)
     snapshots = []
+    slopes = []
     for state, seconds in integrate(times, state, step, history):
-        _, edges, U, rad, out, force, steps, fine, retries, peaks, *_ = state
+        _, edges, U, ledger, out, force, steps, fine, retries, peaks, *_ = state
+        if shell_seed is not None:
+            slopes.append(state.slope)
         q = np.asarray(primitives(jnp.asarray(U), edges, gravity))
-        snapshots.append((edges, q, U, rad, out, force, steps, fine, retries, tracer_contact(edges, q[:, 3])))
+        snapshots.append((edges, q, U, ledger, out, force, steps, fine, retries, tracer_contact(edges, q[:, 3])))
     result = snapshot_data(times, snapshots, src, cfl, seconds, peaks)
+    if slopes:
+        result["shell_slope"] = np.asarray(slopes)
     curve = np.empty((0, 2)) if cooling is None else np.column_stack((cooling.t, cooling.rate))
-    return dict(field_cells=field_cells, cooling_cells=cooling_cells, analytic=coeff*times**eta,
+    return dict(shock_fraction=shock_fraction, eddy_fraction=eddy_fraction,
+                field_cells=field_cells, cooling_cells=cooling_cells, analytic=coeff*times**eta,
                 inflow=inflow, rho0=rho0, injection=np.array([mdot, pdot, power]),
                 source=np.asarray(src).sum(0), rsrc=rsrc, vc=vc, gamma=GAMMA,
                 cooling=curve, conductivity="callable" if callable(conductivity) else conductivity, **result)
@@ -120,9 +134,10 @@ def integrate(times, state, step, history):
         return jax.lax.while_loop(more, lambda c: step(c[0], stop, c[1], c[2]), (state, rows, 0))
 
     seconds = 0.
-    with (history_file(history) if history is not None else nullcontext()) as stream:
+    columns = COLUMNS+TURBULENT_COLUMNS if state.U.shape[1] == 5 else COLUMNS
+    with (history_file(history, columns) if history is not None else nullcontext()) as stream:
         # Reserve room to finish the final group of fine steps in a batch.
-        rows = None if stream is None else jnp.empty((BATCH+64, len(COLUMNS.split())))
+        rows = None if stream is None else jnp.empty((BATCH+64, len(columns.split())))
         for i, stop in enumerate(times):
             start = perf_counter()
             while True:
@@ -148,8 +163,17 @@ def integrate(times, state, step, history):
 
 def snapshot_data(times, rows, src, cfl, seconds, peaks):
     """Assemble snapshots and integrate the source and boundary budgets once."""
-    keys = ("edges", "q", "U", "shell_radiated", "outward", "force", "steps", "substeps", "retries", "contact")
+    keys = ("edges", "q", "U", "ledger", "outward", "force", "steps", "substeps", "retries", "contact")
     data = dict(zip(keys, map(np.asarray, zip(*rows))))
+    ledger = data.pop("ledger")
+    data["shell_radiated"] = ledger[:, :, 0]
+    if data["U"].shape[2] == 5:
+        data["k"] = data["U"][:, :, 4]/data["U"][:, :, 0]
+        data["U"] = data["U"][:, :, :4]
+        data["turbulent_outward"] = data["outward"][:, 4]
+        data["outward"] = data["outward"][:, :4]
+        driving = ledger[:, :, 1:].sum(1).T
+        data["driven"], data["dissipated"], data["turbulent_work"], data["buoyant"] = driving
     total = data["U"].sum(axis=1)
     radiated = data["shell_radiated"].sum(axis=1)
     injected = times[:, None]*np.asarray(src).sum(0)
@@ -167,6 +191,9 @@ if __name__ == "__main__":
     parser.add_argument("--inflow", type=float, help="Inward mass rate, zero for uniform gas")
     for key in ("vc", "rho0", "p0", "rin", "rsrc", "rout", "end", "cfl", "conductivity"):
         parser.add_argument("--"+key, type=float)
+    parser.add_argument("--shock-fraction", type=float, help="Share of forward shock heating put into turbulence (default off)")
+    parser.add_argument("--eddy-fraction", type=float, help="Mixing length as a fraction of radius (default .003)")
+    parser.add_argument("--shell-seed", type=float, help="Initial shell slope for thin-shell growth and buoyancy")
     parser.add_argument("--field-cells", type=float, help="Redistribute faces during launch for this many cells per cold-edge Field length (off by default)")
     parser.add_argument("--cooling-cells", type=float,
                         help="Cells per local cooling length through the shocked layer with --field-cells (default 16)")
@@ -191,5 +218,5 @@ if __name__ == "__main__":
     np.savez_compressed(path, **result)
     print(path, "steps", result["steps"][-1], "substeps", result["substeps"][-1],
           "seconds", result["seconds"], "radiated", result["radiated"][-1],
-          "peak cooling and conduction changes", result["thermal_peak"],
+          "peak thermal changes", result["thermal_peak"],
           "max budget errors", abs(result["residual"]).max(0))

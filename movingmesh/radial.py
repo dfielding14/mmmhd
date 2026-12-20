@@ -1,4 +1,4 @@
-"""Spherical ALE finite volumes. Each shell stores M, Mv, E + M Phi and wind mass."""
+"""Spherical ALE finite volumes. Each shell stores M, Mv, E + M Phi, wind mass and optional Mk."""
 
 import jax.numpy as jnp
 
@@ -16,16 +16,25 @@ def centers(x):
     return .75 * (a+b) * (a*a + b*b) / (a*a + a*b + b*b)
 
 
-def primitives(U, x, gravity):
+def mechanical(U, x, gravity):
+    """Total pressure drives the waves. Other columns ride the mass flux."""
     u = U / volumes(x)[:, None]
     phi = potential(centers(x), *gravity)
     gas = u[:, :3].at[:, 2].add(-u[:, 0] * phi)
-    return jnp.column_stack((primitive(gas, GAMMA), u[:, 3] / u[:, 0]))
+    return jnp.column_stack((primitive(gas, GAMMA), u[:, 3:] / u[:, :1]))
+
+
+def primitives(U, x, gravity):
+    """Gas pressure alone sets the temperature and cooling time."""
+    if U.shape[1] == 5:
+        U = U[:, :4].at[:, 2].add(-U[:, 4])
+    return mechanical(U, x, gravity)
 
 
 def reconstruct(q, x, r, offset):
     """Limit perturbations from local isothermal balance in primitive variables."""
-    dl, dr, prev, nxt = offset[:, :, None] * (q * jnp.array([1., 0., 1., 0.]))
+    balance = jnp.zeros_like(q).at[:, 0].set(q[:, 0]).at[:, 2].set(q[:, 2])
+    dl, dr, prev, nxt = offset[:, :, None] * balance
     dq, dx = jnp.diff(q, axis=0), jnp.diff(r)[:, None]
     a = ((dq + prev[1:]) / dx)[:-1]
     b = ((dq - nxt[:-1]) / dx)[1:]
@@ -38,7 +47,7 @@ def reconstruct(q, x, r, offset):
     slope = slope.at[:, 1].set(jnp.clip(slope[:, 1], -bound, bound))
     lo = q + dl + slope * (x[:-1] - r)[:, None]
     hi = q + dr + slope * (x[1:] - r)[:, None]
-    good = jnp.all(jnp.minimum(lo, hi)[:, ::2] > 0., axis=1)
+    good = jnp.all(jnp.minimum(lo, hi)[:, :3:2] > 0., axis=1)
     lo, hi = jnp.where(good[:, None], lo, q+dl), jnp.where(good[:, None], hi, q+dr)
     return lo, hi, jnp.where(good, slope[:, 2], 0.)
 
@@ -56,7 +65,7 @@ def rate(q, x, area, w, gravity, reservoir):
     resolved = jnp.max(abs(depth), axis=0) <= 1.
     offset = jnp.expm1(jnp.where(resolved, depth, 0.))
     lo, hi, dp = reconstruct(q, x, r, offset)
-    left = jnp.vstack((lo[0]*jnp.array([1., -1., 1., 1.]), hi))
+    left = jnp.vstack((lo[0].at[1].multiply(-1.), hi))
     right = jnp.vstack((lo, hi[-1]))
     flux = hllc(left[:, :3], right[:, :3], w, GAMMA)
     if reservoir is not None:
@@ -68,10 +77,12 @@ def rate(q, x, area, w, gravity, reservoir):
         v = mass/density
         energy = mass * (.5*v*v + GAMMA/(GAMMA-1)*pressure/density)
         flux = flux.at[-1].set(jnp.array([mass, mass*v+pressure, energy]))
-        right = right.at[-1, 3].set(0.)
+        right = right.at[-1, 3:].set(0.)
+        if q.shape[1] > 4:
+            right = right.at[-1, -1].set(p/((GAMMA-1)*rho**GAMMA))
     flux = flux.at[:, 2].add(flux[:, 0] * face_phi)
-    fraction = jnp.where(flux[:, 0] >= 0., left[:, 3], right[:, 3])
-    F = area[:, None] * jnp.column_stack((flux, flux[:, 0]*fraction))
+    scalar = jnp.where(flux[:, :1] >= 0., left[:, 3:], right[:, 3:])
+    F = area[:, None] * jnp.column_stack((flux, flux[:, :1]*scalar))
     # Integral of 8 pi r P - 4 pi r rho vc^2. Use the direct force for cold,
     # unresolved scale heights and the equilibrium pressure difference elsewhere.
     moment = 2 * volumes(x) - r * jnp.diff(4 * jnp.pi * x**2)

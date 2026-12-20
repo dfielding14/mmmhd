@@ -10,15 +10,16 @@ from .physics import GAMMA
 from .radial import centers, primitives
 
 COLUMNS = "t dt level dE_rad dE_cd dE_fs E_th E_kin p_r R_cd R_fs M_cold lo hi"
+TURBULENT_COLUMNS = " E_turb dE_drive dE_decay dE_work dE_rt"
 BATCH = 4096
 
 
-def history_file(path):
+def history_file(path, columns=COLUMNS):
     """Start one history at wind launch."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     stream = path.open("wb")
-    stream.write((COLUMNS+"\n").encode())
+    stream.write((columns+"\n").encode())
     stream.flush()
     return stream
 
@@ -42,7 +43,8 @@ def tracer_contact(x, fraction, xp=np):
     return xp.where(i >= 0, r[i]+(r[i+1]-r[i])*(fraction[i]-.5)/jump, xp.nan)
 
 
-def record(rows, i, t, dt, level, U, x, loss, cooling, gravity, ambient, lo=0, source_end=0):
+def record(rows, i, t, dt, level, U, x, ledger, cooling, gravity, ambient, lo=0, source_end=0):
+    loss = ledger[:, 0]
     q = primitives(U, x, gravity)
     rho, v, pressure, wind = q.T
     mass = U[:, 0]
@@ -64,6 +66,8 @@ def record(rows, i, t, dt, level, U, x, loss, cooling, gravity, ambient, lo=0, s
         split = (a > 0) & (b > a) & jnp.isfinite(shock)
         cd = jnp.where(split, jnp.where(inner & ~outer, loss, 0.).sum(), jnp.nan)
         fs = jnp.where(split, jnp.where(outer & (index < s), loss, 0.).sum(), jnp.nan)
-    row = jnp.array([t, dt, level, loss.sum(), cd, fs, thermal, kinetic, U[:, 1].sum(),
-                     contact, shock, cold, lo, lo+len(U)])
-    return rows.at[i].set(row, mode="drop")
+    row = [t, dt, level, loss.sum(), cd, fs, thermal, kinetic, U[:, 1].sum(),
+           contact, shock, cold, lo, lo+len(U)]
+    if U.shape[1] == 5:
+        row.extend((U[:, 4].sum(), *ledger[:, 1:].sum(0)))
+    return rows.at[i].set(jnp.array(row), mode="drop")
